@@ -1,0 +1,9 @@
+[package]
+name = "gdext-callable"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+godot = "0.5.5"
+sealed = "0.7.0"
+tuple_list = "0.1.3"
