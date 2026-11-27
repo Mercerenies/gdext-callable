@@ -13,7 +13,6 @@ use std::fmt::{self, Debug};
 use std::borrow::Cow;
 
 /// A callable whose argument and result types are known.
-#[derive(Debug)]
 pub struct CallableFn<A, R> {
   inner: CallableFnImpl<A, R>,
 }
@@ -92,6 +91,14 @@ impl<A, R> Clone for CallableFnImpl<A, R> {
       CallableFnImpl::Rust { method_name, inner } => CallableFnImpl::Rust { method_name: method_name.clone(), inner: inner.clone() },
       CallableFnImpl::Godot { strict, callable } => CallableFnImpl::Godot { strict: *strict, callable: callable.clone() },
     }
+  }
+}
+
+impl<A, R> Debug for CallableFn<A, R> {
+  fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    f.debug_struct("CallableFn")
+      .field("inner", &self.inner)
+      .finish()
   }
 }
 
