@@ -6,18 +6,21 @@ pub use error::CallError;
 pub use traits::{ToGodotTuple, FromGodotTuple};
 
 use godot::prelude::*;
+use godot::meta::GodotConvert;
+use godot::meta::shape::GodotShape;
+use godot::meta::conv::ByValue;
+use godot::register::info::ParamMetadata;
 
 use std::rc::Rc;
 use std::fmt::{self, Debug};
 use std::borrow::Cow;
 
 /// A callable whose argument and result types are known.
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct CallableFn<A, R> {
   inner: CallableFnImpl<A, R>,
 }
 
-#[derive(Clone)]
 enum CallableFnImpl<A, R> {
   Rust(String, Rc<dyn Fn(A) -> R>),
   Godot(Callable),
@@ -66,11 +69,61 @@ where A: ToGodotTuple + FromGodotTuple + 'static,
   }
 }
 
+// Manual impl: No constraints on A or R (derived impl would require
+// `Clone` on them)
+impl<A, R> Clone for CallableFn<A, R> {
+  fn clone(&self) -> Self {
+    Self { inner: self.inner.clone() }
+  }
+}
+
+// Manual impl: No constraints on A or R (derived impl would require
+// `Clone` on them)
+impl<A, R> Clone for CallableFnImpl<A, R> {
+  fn clone(&self) -> Self {
+    match self {
+      CallableFnImpl::Rust(name, func) => CallableFnImpl::Rust(name.clone(), func.clone()),
+      CallableFnImpl::Godot(callable) => CallableFnImpl::Godot(callable.clone()),
+    }
+  }
+}
+
 impl<A, R> Debug for CallableFnImpl<A, R> {
   fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
     match self {
       CallableFnImpl::Rust(method_name, _) => write!(f, "<Rust closure {method_name}>"),
       CallableFnImpl::Godot(callable) => write!(f, "Godot({:?})", callable),
     }
+  }
+}
+
+impl<A, R> GodotConvert for CallableFn<A, R>
+where A: ToGodotTuple + FromGodotTuple + 'static,
+      R: FromGodot + ToGodot + 'static {
+  type Via = Callable;
+
+  fn godot_shape() -> GodotShape {
+    GodotShape::Builtin {
+      variant_type: VariantType::CALLABLE,
+      metadata: ParamMetadata::default(),
+    }
+  }
+}
+
+impl<A, R> ToGodot for CallableFn<A, R>
+where A: ToGodotTuple + FromGodotTuple + 'static,
+      R: FromGodot + ToGodot + 'static {
+  type Pass = ByValue;
+
+  fn to_godot(&self) -> Callable {
+    self.clone().into_callable()
+  }
+}
+
+impl<A, R> FromGodot for CallableFn<A, R>
+where A: ToGodotTuple + FromGodotTuple + 'static,
+      R: FromGodot + ToGodot + 'static {
+  fn try_from_godot(callable: Callable) -> Result<Self, ConvertError> {
+    Ok(Self::from_callable(callable))
   }
 }
