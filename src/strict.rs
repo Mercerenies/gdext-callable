@@ -17,6 +17,7 @@ use std::fmt::{self, Debug};
 /// type `CallableFn`. Consider the following function.
 ///
 /// ```
+/// # use gdext_callable::CallableFn;
 /// pub fn call_me(func: CallableFn<(), i32>) -> i32 {
 ///   func.call(())
 /// }
@@ -32,6 +33,7 @@ use std::fmt::{self, Debug};
 /// On the other hand, consider the following example.
 ///
 /// ```
+/// # use gdext_callable::StrictCallableFn;
 /// pub fn call_me(func: StrictCallableFn<(), i32>) -> i32 {
 ///   func.call(())
 /// }
