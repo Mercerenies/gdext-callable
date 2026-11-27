@@ -36,6 +36,20 @@ macro_rules! impl_tuple_traits {
   }
 }
 
+#[sealed]
+impl ToGodotTuple for () {
+  fn to_variant_vec(_this: &Self) -> Vec<Variant> {
+    vec![]
+  }
+}
+
+#[sealed]
+impl FromGodotTuple for () {
+  fn try_from_variant_slice(_variants: &[&Variant]) -> Result<Self, ConvertError> {
+    Ok(())
+  }
+}
+
 // Impl for up to twelve elements.
 impl_tuple_traits!(A);
 impl_tuple_traits!(A, B);
