@@ -19,42 +19,52 @@ pub struct CallableFn<A, R> {
 }
 
 enum CallableFnImpl<A, R> {
-  Rust(String, Rc<dyn Fn(A) -> R>),
-  Godot(Callable),
+  Rust {
+    method_name: String,
+    inner: Rc<dyn Fn(A) -> R>,
+  },
+  Godot {
+    strict: bool,
+    callable: Callable,
+  },
 }
 
 impl<A, R> CallableFn<A, R>
 where A: ToGodotTuple + FromGodotTuple + 'static,
       R: FromGodot + ToGodot + 'static {
   pub fn from_callable(callable: Callable) -> Self {
-    Self { inner: CallableFnImpl::Godot(callable) }
+    Self { inner: CallableFnImpl::Godot { strict: false, callable } }
+  }
+
+  pub fn from_callable_strict(callable: Callable) -> Self {
+    Self { inner: CallableFnImpl::Godot { strict: true, callable } }
   }
 
   pub fn from_fn<F, S>(method_name: S, f: F) -> Self
   where F: 'static + Fn(A) -> R,
         S: Into<Cow<'static, str>> {
     let method_name = method_name.into().into_owned();
-    Self { inner: CallableFnImpl::Rust(method_name, Rc::new(f)) }
+    Self { inner: CallableFnImpl::Rust { method_name, inner: Rc::new(f) } }
   }
 
   pub fn into_callable(self) -> Callable {
     match self.inner {
-      CallableFnImpl::Rust(name, func) => Callable::from_fn(name, move |variants| {
+      CallableFnImpl::Rust { method_name, inner } => Callable::from_fn(method_name, move |variants| {
         let args = A::try_from_variant_slice(variants)
           .unwrap_or_else(|err| panic!("Invalid arguments {variants:?}: {err}"));
-        func(args)
+        inner(args)
       }),
-      CallableFnImpl::Godot(callable) => callable,
+      CallableFnImpl::Godot { strict: _, callable } => callable,
     }
   }
 
   pub fn try_call(&self, args: A) -> Result<R, CallError> {
     match &self.inner {
-      CallableFnImpl::Rust(_, func) => Ok(func(args)),
-      CallableFnImpl::Godot(callable) => {
+      CallableFnImpl::Rust { method_name: _, inner } => Ok(inner(args)),
+      CallableFnImpl::Godot { strict, callable } => {
         let v = ToGodotTuple::to_variant_vec(&args);
         let res = callable.call(&v);
-        let res = R::try_from_variant(&res)?;
+        let res = try_from_variant_with_strictness(*strict, res)?;
         Ok(res)
       }
     }
@@ -79,8 +89,8 @@ impl<A, R> Clone for CallableFn<A, R> {
 impl<A, R> Clone for CallableFnImpl<A, R> {
   fn clone(&self) -> Self {
     match self {
-      CallableFnImpl::Rust(name, func) => CallableFnImpl::Rust(name.clone(), func.clone()),
-      CallableFnImpl::Godot(callable) => CallableFnImpl::Godot(callable.clone()),
+      CallableFnImpl::Rust { method_name, inner } => CallableFnImpl::Rust { method_name: method_name.clone(), inner: inner.clone() },
+      CallableFnImpl::Godot { strict, callable } => CallableFnImpl::Godot { strict: *strict, callable: callable.clone() },
     }
   }
 }
@@ -88,8 +98,8 @@ impl<A, R> Clone for CallableFnImpl<A, R> {
 impl<A, R> Debug for CallableFnImpl<A, R> {
   fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
     match self {
-      CallableFnImpl::Rust(method_name, _) => write!(f, "<Rust closure {method_name}>"),
-      CallableFnImpl::Godot(callable) => write!(f, "Godot({:?})", callable),
+      CallableFnImpl::Rust { method_name, inner: _ } => write!(f, "<Rust closure {method_name}>"),
+      CallableFnImpl::Godot { strict, callable } => write!(f, "<Godot callable (strict={strict} {callable:?})>"),
     }
   }
 }
@@ -122,5 +132,13 @@ where A: ToGodotTuple + FromGodotTuple + 'static,
       R: FromGodot + ToGodot + 'static {
   fn try_from_godot(callable: Callable) -> Result<Self, ConvertError> {
     Ok(Self::from_callable(callable))
+  }
+}
+
+fn try_from_variant_with_strictness<T: FromGodot>(strict: bool, variant: Variant) -> Result<T, ConvertError> {
+  if strict {
+    variant.try_to()
+  } else {
+    variant.try_to_relaxed()
   }
 }
