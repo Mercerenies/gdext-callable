@@ -5,6 +5,7 @@ use thiserror::Error;
 use std::error::{Error as StdError};
 use std::fmt::{self, Display};
 
+/// Error which occurs during a Godot function call.
 #[derive(Debug)]
 pub struct CallError {
   inner: CallErrorImpl,

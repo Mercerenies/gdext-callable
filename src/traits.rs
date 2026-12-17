@@ -2,11 +2,25 @@
 use godot::prelude::*;
 use sealed::sealed;
 
+/// Sealed trait for tuples of types which, individually, can be
+/// converted to Godot variants. This trait is implemented for a tuple
+/// type `(T1, T2, ..., Tn)` precisely whenever each `Ti` implements
+/// `ToGodot`.
+///
+/// Due to implementation limitations, this trait is only supported
+/// for tuples of up to twelve elements.
 #[sealed]
 pub trait ToGodotTuple {
   fn to_variant_vec(this: &Self) -> Vec<Variant>;
 }
 
+/// Sealed trait for tuples of types which, individually, can be
+/// converted from Godot variants. This trait is implemented for a tuple
+/// type `(T1, T2, ..., Tn)` precisely whenever each `Ti` implements
+/// `FromGodot`.
+///
+/// Due to implementation limitations, this trait is only supported
+/// for tuples of up to twelve elements.
 #[sealed]
 pub trait FromGodotTuple
 where Self: Sized {

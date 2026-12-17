@@ -13,6 +13,13 @@ use std::fmt::{self, Debug};
 use std::borrow::Cow;
 
 /// A callable whose argument and result types are known.
+///
+/// By default, this struct is converted from Godot callables in
+/// non-strict mode (using [`CallableFn::from_callable`] rather than
+/// [`CallableFn::from_callable_strict`]). To use a strict callable
+/// instead, take an argument of type
+/// [`StrictCallableFn`](crate::StrictCallableFn), which is a newtype
+/// wrapper around this struct.
 pub struct CallableFn<A, R> {
   inner: CallableFnImpl<A, R>,
 }
