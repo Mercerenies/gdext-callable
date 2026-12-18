@@ -1,7 +1,13 @@
 [package]
 name = "gdext-callable"
 version = "0.1.0"
+authors = ["Silvio Mayolo"]
+description = "Typed callables in `godot_rust`"
+repository = "https://github.com/Mercerenies/gdext-callable"
+license = "MIT"
 edition = "2024"
+keywords = ["gamedev", "godot", "engine"]
+categories = ["game-development"]
 
 [dependencies]
 godot = "0.5.5"
