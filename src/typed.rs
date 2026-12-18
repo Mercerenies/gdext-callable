@@ -14,6 +14,19 @@ use std::borrow::Cow;
 
 /// A callable whose argument and result types are known.
 ///
+/// In order for this struct to be useful, the argument type `A`
+/// should be a tuple of at most twelve elements. For functions of one
+/// argument, don't forget the trailing comma. For example,
+/// `CallableFn<(i32,), bool>` rather than `CallableFn<i32, bool>`.
+///
+/// In general, the elements of `A`, as well as the return type `R`,
+/// should usually be `ToGodot + FromGodot`.
+///
+/// A `CallableFn` can be constructed from an untyped Godot `Callable`
+/// or from a strongly-typed Rust `Fn`.
+///
+/// # Strictness
+///
 /// By default, this struct is converted from Godot callables in
 /// non-strict mode (using [`CallableFn::from_callable`] rather than
 /// [`CallableFn::from_callable_strict`]). To use a strict callable
@@ -38,14 +51,74 @@ enum CallableFnImpl<A, R> {
 impl<A, R> CallableFn<A, R>
 where A: ToGodotTuple + FromGodotTuple + 'static,
       R: FromGodot + ToGodot + 'static {
+  /// Constructs a `CallableFn` from an untyped Godot callable, using
+  /// non-strict semantics.
+  ///
+  /// Godot `Callable` objects are untyped, even if the corresponding
+  /// function in GDScript has type annotations. This function will
+  /// *always* succeed, as it has no way, in general, to check the
+  /// expected types of the Godot-side callable. In the event that a
+  /// function of the wrong arity or with the wrong types is
+  /// constructed via this function, the resulting `CallableFn` will
+  /// produce a [`CallError`] when invoked.
+  ///
+  /// # Strictness
+  ///
+  /// This constructor uses Godot's _loose_ notion of type conversion.
+  /// As an example, if an object whose Rust-side type is declared to
+  /// be `CallableFn<(), i32>` returns a Godot `float` at runtime, the
+  /// floating-point value will have its decimal part silently
+  /// truncated, rather than producing an error.
+  ///
+  /// For strict semantics, use
+  /// [`from_callable_strict`](CallableFn::from_callable_strict).
   pub fn from_callable(callable: Callable) -> Self {
     Self { inner: CallableFnImpl::Godot { strict: false, callable } }
   }
 
+  /// Constructs a `CallableFn` from an untyped Godot callable, using
+  /// non-strict semantics.
+  ///
+  /// Godot `Callable` objects are untyped, even if the corresponding
+  /// function in GDScript has type annotations. This function will
+  /// *always* succeed, as it has no way, in general, to check the
+  /// expected types of the Godot-side callable. In the event that a
+  /// function of the wrong arity or with the wrong types is
+  /// constructed via this function, the resulting `CallableFn` will
+  /// produce a [`CallError`] when invoked.
+  ///
+  /// # Strictness
+  ///
+  /// This constructor uses Godot's _strict_ notion of type conversion.
+  /// As an example, if an object whose Rust-side type is declared to
+  /// be `CallableFn<(), i32>` returns a Godot `float` at runtime, the
+  /// call will produce an error.
+  ///
+  /// For loose semantics, use
+  /// [`from_callable`](CallableFn::from_callable).
   pub fn from_callable_strict(callable: Callable) -> Self {
     Self { inner: CallableFnImpl::Godot { strict: true, callable } }
   }
 
+  /// Constructs a `CallableFn` from a Rust closure. The `method_name`
+  /// is used by Godot in debug output. The Rust closure shall take
+  /// one argument, which is a tuple, NOT a variable number of
+  /// arguments. Pattern matching can be used to make this nearly
+  /// unnoticeable.
+  ///
+  /// ```
+  /// # use gdext_callable::CallableFn;
+  /// let is_large = CallableFn::from_fn("is_large", |(a,)| a > 100);
+  /// assert!(is_large.call((101,)));
+  /// ```
+  ///
+  /// Note: This function requires `F: Fn(A) -> R`, whereas the
+  /// equivalent function in `godot_rust` takes `FnMut`. The latter is
+  /// a soundness bug
+  /// (https://github.com/godot-rust/gdext/issues/1728), so this
+  /// library intentionally deviates from it. If you need an `FnMut`,
+  /// consider wrapping your `FnMut` in a `RefCell` to perform runtime
+  /// borrow checking against it.
   pub fn from_fn<F, S>(method_name: S, f: F) -> Self
   where F: 'static + Fn(A) -> R,
         S: Into<Cow<'static, str>> {
@@ -53,6 +126,10 @@ where A: ToGodotTuple + FromGodotTuple + 'static,
     Self { inner: CallableFnImpl::Rust { method_name, inner: Rc::new(f) } }
   }
 
+  /// Coerces the [`CallableFn`] into an untyped callable. If the
+  /// `CallableFn` was constructed from a Rust closure (i.e. via
+  /// [`CallableFn::from_fn`]) and is called with invalid arguments,
+  /// then the call will panic.
   pub fn into_callable(self) -> Callable {
     match self.inner {
       CallableFnImpl::Rust { method_name, inner } => Callable::from_fn(method_name, move |variants| {
@@ -64,6 +141,11 @@ where A: ToGodotTuple + FromGodotTuple + 'static,
     }
   }
 
+  /// Invokes the callable with the given arguments. A `CallError` is
+  /// returned if the result type of the Godot callable is not
+  /// convertible to the type `R` (taking into account the strictness
+  /// level chosen by the constructor). A callable constructed from a
+  /// Rust closure with [`CallableFn::from_fn`] is infallible.
   pub fn try_call(&self, args: A) -> Result<R, CallError> {
     match &self.inner {
       CallableFnImpl::Rust { method_name: _, inner } => Ok(inner(args)),
@@ -76,6 +158,10 @@ where A: ToGodotTuple + FromGodotTuple + 'static,
     }
   }
 
+  /// Invokes the callable with the given arguments, panicking in the
+  /// event of failure.
+  ///
+  /// See also [`CallableFn::try_call`].
   pub fn call(&self, args: A) -> R {
     self.try_call(args)
       .expect("Function call failed")
