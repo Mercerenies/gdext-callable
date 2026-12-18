@@ -115,7 +115,7 @@ where A: ToGodotTuple + FromGodotTuple + 'static,
   /// Note: This function requires `F: Fn(A) -> R`, whereas the
   /// equivalent function in `godot_rust` takes `FnMut`. The latter is
   /// a soundness bug
-  /// (https://github.com/godot-rust/gdext/issues/1728), so this
+  /// (<https://github.com/godot-rust/gdext/issues/1728>), so this
   /// library intentionally deviates from it. If you need an `FnMut`,
   /// consider wrapping your `FnMut` in a `RefCell` to perform runtime
   /// borrow checking against it.

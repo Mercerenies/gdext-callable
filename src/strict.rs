@@ -11,7 +11,7 @@ use std::ops::{Deref, DerefMut};
 use std::fmt::{self, Debug};
 
 /// Newtype wrapper around [`CallableFn`] which deserializes strictly
-/// from Godot, rather than allowing type constraints.
+/// from Godot, rather than allowing type coercions.
 ///
 /// The distinction is significant when taking Rust-side arguments of
 /// type `CallableFn`. Consider the following function.
